@@ -291,6 +291,40 @@
             .bubble { max-width: 90%; }
         }
 
+        /* ── VOICE MEMO ── */
+        .drop-area {
+            border: 2px dashed #c5cfe0;
+            border-radius: 16px;
+            padding: 32px 20px;
+            text-align: center;
+            cursor: pointer;
+            transition: all .2s;
+            background: #fafbff;
+        }
+        .drop-area:hover { border-color: var(--primary); background: #f0f2ff; }
+        .drop-area.dragover { border-color: var(--primary); background: #f0f2ff; }
+        .drop-icon { font-size: 2.8em; margin-bottom: 10px; }
+        .drop-text { font-size: 1.05em; font-weight: 700; color: var(--text); margin-bottom: 6px; }
+        .drop-sub { font-size: 0.83em; color: var(--text-light); margin-bottom: 8px; }
+        .drop-formats { font-size: 0.72em; color: #c5cfe0; }
+        .selected-file-row {
+            display: flex; align-items: center; gap: 10px;
+            margin-top: 14px; padding: 12px;
+            background: #f8f9ff; border-radius: 10px;
+        }
+        .selected-file-name { font-weight: 700; font-size: 0.9em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .selected-file-size { font-size: 0.75em; color: var(--text-light); }
+        .transcript-box {
+            background: #f8f9ff; border-radius: 10px; padding: 14px;
+            line-height: 1.8; font-size: 0.93em; white-space: pre-wrap;
+            min-height: 80px; max-height: 400px; overflow-y: auto;
+        }
+        .voice-actions { display: flex; gap: 10px; margin-bottom: 14px; }
+        .voice-actions .btn-primary { flex: 1; margin-top: 0; }
+        .btn-orange {
+            background: linear-gradient(135deg, #f6d365 0%, #fda085 100%);
+        }
+
         /* ── LEVEL ── */
         .level-btn {
             flex: 1;
@@ -382,6 +416,7 @@
         <h1>✏️ 英語日記</h1>
         <div class="header-right">
             <span class="name-badge" id="name-badge">—</span>
+            <button class="btn-sm" onclick="showView('view-voice')">🎤 音声</button>
             <button class="btn-sm" onclick="showAdminLogin()">管理 🔐</button>
         </div>
     </div>
@@ -456,6 +491,68 @@
         <div id="mylog-list">
             <div class="empty-state"><div class="empty-icon">⏳</div><div>読み込み中...</div></div>
         </div>
+    </div>
+</div>
+
+<!-- ========== VOICE MEMO ========== -->
+<div id="view-voice" class="view">
+    <div class="app-header">
+        <h1>🎤 ボイスメモ文字起こし</h1>
+        <div class="header-right">
+            <button class="btn-sm" onclick="showView('view-main')">← 戻る</button>
+        </div>
+    </div>
+    <div class="container" style="padding-top:20px;">
+
+        <!-- Description -->
+        <div class="card" style="background:linear-gradient(135deg,#667eea 0%,#764ba2 100%); color:white; padding:16px 20px;">
+            <div style="font-weight:800; font-size:1em; margin-bottom:6px;">iPhoneのボイスメモを文字起こし</div>
+            <div style="font-size:0.82em; opacity:0.9; line-height:1.6;">
+                録音したボイスメモをアップロードすると、AIが自動で文字起こしします。<br>
+                結果はObsidianのMarkdownファイルとして保存できます。
+            </div>
+        </div>
+
+        <!-- Upload -->
+        <div class="card">
+            <div class="drop-area" id="drop-area" onclick="document.getElementById('audio-file-input').click()">
+                <div class="drop-icon">🎤</div>
+                <div class="drop-text">ボイスメモをここにドロップ</div>
+                <div class="drop-sub">またはタップしてファイルを選択</div>
+                <div class="drop-formats">対応形式：.m4a .mp3 .wav .aac .mp4</div>
+            </div>
+            <input type="file" id="audio-file-input" accept="audio/*,.m4a" style="display:none;" onchange="handleAudioFile(event)" />
+
+            <div class="selected-file-row" id="selected-file-row" style="display:none;">
+                <span style="font-size:1.5em;">🎵</span>
+                <div style="flex:1; overflow:hidden;">
+                    <div class="selected-file-name" id="voice-file-name"></div>
+                    <div class="selected-file-size" id="voice-file-size"></div>
+                </div>
+                <button onclick="clearAudioFile()" style="background:none; border:none; cursor:pointer; color:var(--red); font-size:1.2em; padding:4px;">✕</button>
+            </div>
+
+            <button class="btn-primary" id="transcribe-btn" onclick="startTranscription()" disabled>
+                <span>✨</span><span>文字起こし開始</span>
+            </button>
+        </div>
+
+        <!-- Result -->
+        <div id="voice-result-area" style="display:none;">
+            <div class="card">
+                <div style="font-weight:700; font-size:0.95em; margin-bottom:12px; color:var(--primary);">📝 文字起こし結果</div>
+                <div class="transcript-box" id="transcript-display"></div>
+            </div>
+            <div class="voice-actions">
+                <button class="btn-primary" onclick="saveAsObsidian()">
+                    <span>📥</span><span>Obsidianに保存</span>
+                </button>
+                <button class="btn-primary btn-orange" onclick="useAsDiary()">
+                    <span>✏️</span><span>日記として使う</span>
+                </button>
+            </div>
+        </div>
+
     </div>
 </div>
 
@@ -1047,6 +1144,144 @@ function fmtDate(iso) {
     const d = new Date(iso);
     return `${d.getMonth()+1}/${d.getDate()} ${d.getHours()}:${String(d.getMinutes()).padStart(2,'0')}`;
 }
+
+// ──────────────────────────────────────────
+// VOICE MEMO
+// ──────────────────────────────────────────
+let currentAudioFile = null;
+let currentTranscript = '';
+
+function handleAudioFile(event) {
+    const file = event.target.files[0];
+    if (file) setAudioFile(file);
+}
+
+function setAudioFile(file) {
+    currentAudioFile = file;
+    const sizeMB = (file.size / 1024 / 1024).toFixed(1);
+    document.getElementById('voice-file-name').textContent = file.name;
+    document.getElementById('voice-file-size').textContent = `${sizeMB} MB`;
+    document.getElementById('selected-file-row').style.display = 'flex';
+    document.getElementById('transcribe-btn').disabled = false;
+    document.getElementById('voice-result-area').style.display = 'none';
+    currentTranscript = '';
+}
+
+function clearAudioFile() {
+    currentAudioFile = null;
+    currentTranscript = '';
+    document.getElementById('audio-file-input').value = '';
+    document.getElementById('selected-file-row').style.display = 'none';
+    document.getElementById('transcribe-btn').disabled = true;
+    document.getElementById('voice-result-area').style.display = 'none';
+}
+
+async function startTranscription() {
+    if (!currentAudioFile) return;
+
+    const btn = document.getElementById('transcribe-btn');
+    btn.disabled = true;
+    btn.innerHTML = '<span>⏳</span><span>文字起こし中...</span>';
+    document.getElementById('voice-result-area').style.display = 'none';
+
+    try {
+        const base64Data = await new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(reader.result.split(',')[1]);
+            reader.onerror = reject;
+            reader.readAsDataURL(currentAudioFile);
+        });
+
+        const mimeType = currentAudioFile.type || 'audio/mp4';
+
+        const res = await fetch('/api/transcribe', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ audioData: base64Data, mimeType })
+        });
+
+        if (!res.ok) {
+            const err = await res.json().catch(() => ({}));
+            throw new Error(err.error || `HTTP ${res.status}`);
+        }
+
+        const data = await res.json();
+        currentTranscript = data.transcript || '';
+        document.getElementById('transcript-display').textContent = currentTranscript;
+        document.getElementById('voice-result-area').style.display = 'block';
+        document.getElementById('voice-result-area').scrollIntoView({ behavior: 'smooth' });
+
+    } catch (err) {
+        alert(`❌ エラーが発生しました：\n${err.message}`);
+    }
+
+    btn.disabled = false;
+    btn.innerHTML = '<span>✨</span><span>文字起こし開始</span>';
+}
+
+function saveAsObsidian() {
+    if (!currentTranscript) return;
+    const now = new Date();
+    const dateStr = now.toISOString().split('T')[0];
+    const dateJP = `${now.getFullYear()}年${now.getMonth()+1}月${now.getDate()}日`;
+    const timeStr = `${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
+    const fileName = currentAudioFile ? currentAudioFile.name.replace(/\.[^.]+$/, '') : 'voice-memo';
+
+    const markdown = `---
+date: ${dateStr}
+time: ${timeStr}
+tags:
+  - voice-memo
+  - english-diary
+created: ${now.toISOString()}
+source: "${esc(fileName)}"
+---
+
+# ボイスメモ ${dateJP}
+
+## 文字起こし
+
+${currentTranscript}
+`;
+
+    const blob = new Blob([markdown], { type: 'text/markdown;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${dateStr}_voice-memo.md`;
+    a.click();
+    URL.revokeObjectURL(url);
+}
+
+function useAsDiary() {
+    if (!currentTranscript) return;
+    showView('view-main');
+    document.getElementById('diary-input').value = currentTranscript;
+    updateCounter();
+    document.getElementById('diary-input').focus();
+    document.getElementById('diary-input').scrollIntoView({ behavior: 'smooth' });
+}
+
+// Drag & drop setup (runs after DOM is ready)
+document.addEventListener('DOMContentLoaded', () => {
+    const dropArea = document.getElementById('drop-area');
+    if (!dropArea) return;
+    dropArea.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        dropArea.classList.add('dragover');
+    });
+    dropArea.addEventListener('dragleave', () => dropArea.classList.remove('dragover'));
+    dropArea.addEventListener('drop', (e) => {
+        e.preventDefault();
+        dropArea.classList.remove('dragover');
+        const file = e.dataTransfer.files[0];
+        if (file && (file.type.startsWith('audio/') || file.name.endsWith('.m4a'))) {
+            setAudioFile(file);
+        } else {
+            alert('音声ファイル（.m4a, .mp3, .wav など）をドロップしてください');
+        }
+    });
+});
 
 // ──────────────────────────────────────────
 // START
